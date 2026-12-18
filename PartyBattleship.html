@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#061626">
+<title>Naval Strike Party: Last Boat Afloat</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js" onerror="window.__peerjsLoadFailed=true"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" onerror="window.__qrLoadFailed=true"></script>
+<style>
+  :root{
+    color-scheme:dark;
+    --ink:#e6f1ff; --muted:#9fc8e8; --dim:rgba(159,200,232,.6);
+    --cyan:#7dd3fc; --teal:#2dd4bf; --red:#f87171; --gold:#fbbf24;
+    --panel:rgba(15,35,58,.72); --line:rgba(120,180,255,.18);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0; min-height:100dvh; overflow:hidden;
+    font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif; color:var(--ink);
+    background:radial-gradient(circle at 50% -10%,#123250 0%,#061626 55%,#02080f 100%);
+    background-color:#061626;
+    -webkit-user-select:none; user-select:none; overscroll-behavior:none;
+  }
+  input,select{ -webkit-user-select:text; user-select:text; font-family:inherit; }
+  [hidden]{ display:none !important; }
+
+  .screen{
+    display:none; position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:16px; padding-top:max(16px, env(safe-area-inset-top)); padding-bottom:max(16px, env(safe-area-inset-bottom));
+  }
+  .screen.active{ display:flex; flex-direction:column; }
+  .center{ align-items:center; justify-content:center; }
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    box-shadow:0 8px 30px rgba(0,0,0,.35); border-radius:18px; padding:22px;
+  }
+  .narrow{ width:100%; max-width:400px; text-align:center; margin:auto; }
+  h1{ font-size:2.1rem; font-weight:900; margin:0 0 4px; letter-spacing:-.01em; }
+  h2{ font-size:1.35rem; font-weight:800; margin:0 0 6px; }
+  .kicker{ color:rgba(125,211,252,.7); font-size:.72rem; text-transform:uppercase; letter-spacing:.35em; margin-bottom:18px; }
+  .small{ font-size:.82rem; color:var(--dim); line-height:1.5; }
+  .steps{ text-align:left; margin:18px 0 0; padding-left:20px; }
+  .steps li{ margin-bottom:6px; }
+
+  .btn{
+    display:block; width:100%; border:0; border-radius:14px; font-weight:700; font-size:1.05rem;
+    padding:15px 16px; cursor:pointer; color:var(--ink); font-family:inherit; text-decoration:none; text-align:center;
+    transition:transform .12s, opacity .12s; -webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{ transform:scale(.96); }
+  .btn + .btn{ margin-top:10px; }
+  .btn-primary{ background:linear-gradient(135deg,#2dd4bf,#0ea5e9); color:#04141f; box-shadow:0 6px 18px rgba(14,165,233,.35); }
+  .btn-secondary{ background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); }
+  .btn-danger{ background:linear-gradient(135deg,#f87171,#dc2626); color:#1a0303; }
+  .btn-gold{ background:linear-gradient(135deg,#fde68a,#f59e0b); color:#2a1700; }
+  .btn-sm{ font-size:.85rem; padding:9px 12px; width:auto; display:inline-block; }
+  .btn:disabled{ opacity:.4; pointer-events:none; }
+  .row{ display:flex; gap:8px; align-items:center; }
+  .row > .btn{ margin-top:0; flex:1; }
+  .spacer{ flex:1; }
+
+  .input{
+    width:100%; text-align:center; font-size:1.35rem; font-weight:700; background:rgba(0,0,0,.3);
+    border:1px solid rgba(45,212,191,.3); border-radius:12px; padding:12px; color:#cffafe; outline:none; margin-bottom:14px;
+  }
+  .input.code{ font-size:2rem; letter-spacing:.35em; text-transform:uppercase; }
+  .label{ display:block; text-align:left; color:var(--dim); font-size:.72rem; text-transform:uppercase; letter-spacing:.2em; margin:2px 0 6px; }
+  select.input{ font-size:1rem; padding:9px; margin:0; text-align:left; }
+
+  .spinner{ width:44px; height:44px; border-radius:50%; border:4px solid rgba(125,211,252,.25); border-top-color:#38bdf8; animation:spin 1s linear infinite; margin:0 auto 14px; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* ---------- Boards ---------- */
+  .board{ display:grid; gap:2px; width:100%; aspect-ratio:1/1; }
+  .hdr{ display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--dim); font-size:clamp(.55rem,1.7vmin,1.05rem); }
+  .cell{
+    position:relative; border-radius:4px; background:rgba(56,189,248,.09); border:1px solid rgba(125,211,252,.15);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+    font-size:clamp(.6rem,2.6vmin,1.7rem); line-height:1;
+  }
+  .cell.tap{ cursor:pointer; background:rgba(56,189,248,.14); }
+  @media (hover:hover){ .cell.tap:hover{ background:rgba(45,212,191,.32); } }
+  .cell.boat{ background:linear-gradient(135deg,#475569,#64748b); border-color:rgba(226,232,240,.55); }
+  .cell.boat.hit{ background:linear-gradient(135deg,#7f1d1d,#b91c1c); border-color:rgba(254,202,202,.6); }
+  .cell.miss::after{ content:''; width:26%; height:26%; border-radius:50%; background:rgba(186,230,253,.5); }
+  .cell.hitcell{ background:rgba(220,38,38,.38); border-color:rgba(248,113,113,.6); }
+  .cell .cnt{ position:absolute; right:2px; bottom:1px; font-size:.5em; font-weight:900; color:#fee2e2; }
+  .cell.newest{ outline:3px solid var(--gold); outline-offset:-3px; }
+  .cell.target{ background:rgba(251,191,36,.5); animation:blink .18s infinite alternate; }
+  @keyframes blink{ to{ background:rgba(251,191,36,.15); } }
+
+  /* ---------- Chips ---------- */
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; }
+  .chip{
+    padding:6px 11px; border-radius:999px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12);
+    font-size:.92rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; cursor:default;
+  }
+  .chip .dot{ width:8px; height:8px; border-radius:50%; background:#64748b; flex:none; }
+  .chip.ready .dot, .chip.alive .dot{ background:#4ade80; box-shadow:0 0 8px #4ade80; }
+  .chip.off{ opacity:.45; }
+  .chip.watch{ opacity:.55; font-style:italic; }
+  .chip.sunk{ opacity:.5; }
+  .chip.sunk .nm{ text-decoration:line-through; }
+  .chip .tag{ font-size:.72rem; color:var(--dim); }
+  .chip.kickable{ cursor:pointer; }
+
+  /* ---------- Host lobby ---------- */
+  .hl{ display:flex; gap:18px; flex:1; min-height:0; }
+  .hl-left{ width:min(420px,100%); flex:none; display:flex; flex-direction:column; gap:14px; text-align:center; }
+  .hl-right{ flex:1; display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .room-code{ font-family:'Courier New',monospace; font-weight:900; letter-spacing:.25em; font-size:clamp(3rem,9vmin,5.5rem); color:var(--cyan); text-shadow:0 0 22px rgba(56,189,248,.5); line-height:1; padding-left:.25em; }
+  .qr-wrap{ background:#fff; border-radius:14px; padding:12px; width:max-content; margin:0 auto; }
+  .qr-wrap img, .qr-wrap canvas{ display:block; width:min(230px,52vw) !important; height:auto !important; }
+  .url{ font-size:.95rem; color:var(--muted); word-break:break-all; -webkit-user-select:text; user-select:text; }
+  .settings{ display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:left; }
+  .scroll{ overflow-y:auto; -webkit-overflow-scrolling:touch; min-height:90px; flex:1; }
+  .banner-sd{ background:rgba(251,191,36,.14); border:1px solid rgba(251,191,36,.45); border-radius:12px; padding:10px 12px; margin-bottom:10px; font-weight:700; color:#fde68a; }
+
+  /* ---------- Host battle ---------- */
+  .hb{ display:flex; gap:18px; flex:1; min-height:0; align-items:center; }
+  .hb-board{ flex:none; width:min(calc(100dvh - 36px), 62vw); }
+  .hb-side{ flex:1; align-self:stretch; display:flex; flex-direction:column; gap:12px; min-height:0; min-width:240px; }
+  .big-num{ font-size:clamp(2.6rem,8vmin,5rem); font-weight:900; color:var(--teal); line-height:1; }
+  .big-num .of{ font-size:.45em; color:var(--dim); font-weight:700; }
+  .stat-label{ font-size:.75rem; text-transform:uppercase; letter-spacing:.2em; color:var(--dim); }
+  .last{ font-size:clamp(1rem,2.4vmin,1.4rem); font-weight:700; }
+  .tools{ display:flex; gap:8px; flex-wrap:wrap; }
+  .tools .btn{ margin:0; }
+  @media (max-aspect-ratio: 1/1){
+    .hb, .hl{ flex-direction:column; align-items:stretch; }
+    .hb-board{ width:min(100%, 62dvh); align-self:center; }
+    .hb-side{ min-width:0; }
+    .hl-left{ width:100%; }
+    .hl-right .scroll{ max-height:none; }
+  }
+
+  /* ---------- Big banner (host) ---------- */
+  #banner{
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) scale(.85); opacity:0; pointer-events:none; z-index:80;
+    text-align:center; padding:24px 34px; border-radius:24px; background:rgba(4,14,26,.93); border:1px solid var(--line);
+    box-shadow:0 20px 60px rgba(0,0,0,.6); transition:opacity .22s, transform .22s; max-width:92vw;
+  }
+  #banner.show{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #banner .big{ font-size:clamp(2rem,8vmin,5.5rem); font-weight:900; line-height:1.05; }
+  #banner .sub{ font-size:clamp(1rem,3.2vmin,2rem); color:var(--muted); margin-top:10px; font-weight:600; }
+  #banner.sunk .big{ color:#fca5a5; } #banner.hit .big{ color:#fdba74; } #banner.miss .big{ color:var(--cyan); } #banner.tie .big{ color:var(--gold); }
+
+  /* ---------- Player ---------- */
+  .pwrap{ width:100%; max-width:440px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  .ptop{ display:flex; align-items:center; gap:8px; font-size:.85rem; color:var(--dim); }
+  .ptop b{ color:var(--ink); }
+  .status{ border-radius:16px; padding:14px; text-align:center; font-weight:800; font-size:1.3rem; }
+  .status .s2{ font-size:.85rem; font-weight:600; color:var(--muted); margin-top:4px; }
+  .status.safe{ background:rgba(45,212,191,.14); border:1px solid rgba(45,212,191,.45); }
+  .status.danger{ background:rgba(220,38,38,.2); border:1px solid rgba(248,113,113,.55); }
+  .status.out{ background:rgba(100,116,139,.2); border:1px solid rgba(148,163,184,.35); }
+  .status.win{ background:rgba(251,191,36,.18); border:1px solid rgba(251,191,36,.6); }
+  .stats2{ display:flex; gap:10px; }
+  .stats2 > div{ flex:1; text-align:center; padding:10px; border-radius:12px; background:rgba(255,255,255,.05); }
+  .stats2 b{ display:block; font-size:1.4rem; }
+  #pflash{
+    position:fixed; inset:0; z-index:75; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    pointer-events:none; opacity:0; transition:opacity .2s; text-align:center; padding:20px;
+  }
+  #pflash.show{ opacity:1; }
+  #pflash.danger{ background:rgba(127,29,29,.88); } #pflash.safe{ background:rgba(6,78,59,.82); } #pflash.info{ background:rgba(8,30,50,.85); }
+  #pflash .big{ font-size:3.4rem; font-weight:900; }
+  #pflash .sub{ font-size:1.1rem; font-weight:600; margin-top:8px; color:#e0f2fe; }
+
+  #netbar{ position:fixed; top:0; left:0; right:0; z-index:90; background:#b45309; color:#fff; text-align:center; font-size:.85rem; font-weight:700; padding:7px; padding-top:max(7px, env(safe-area-inset-top)); display:none; }
+  #netbar.show{ display:block; }
+
+  #toasts{ position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:100; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:max-content; max-width:92vw; }
+  .toast{ background:rgba(10,25,40,.95); border:1px solid rgba(125,211,252,.3); padding:10px 16px; border-radius:12px; font-size:.88rem; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,.4); text-align:center; }
+  .confetti{ position:fixed; top:-12px; width:9px; height:15px; pointer-events:none; z-index:95; animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(600deg); opacity:.2; } }
+  .standings{ text-align:left; margin-top:14px; font-size:.95rem; color:var(--muted); }
+  .standings div{ padding:4px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+</style>
+</head>
+<body>
+
+<div id="toasts"></div>
+<div id="netbar">📡 Lost the big screen — reconnecting…</div>
+<div id="banner"><div class="big"></div><div class="sub"></div></div>
+<div id="pflash"><div class="big"></div><div class="sub"></div></div>
+
+<!-- HOME -->
+<section id="s-home" class="screen center active">
+  <div class="card narrow">
+    <h1>⚓ NAVAL STRIKE</h1>
+    <div class="kicker">Party · Last Boat Afloat</div>
+    <button id="btn-resume" class="btn btn-gold" hidden>Resume room</button>
+    <button id="btn-host" class="btn btn-primary">📺 Host on the big screen</button>
+    <button id="btn-join" class="btn btn-secondary">📱 Join with my phone</button>
+    <ol class="steps small">
+      <li>Open this page on a laptop hooked to a TV or projector and tap <b>Host</b>.</li>
+      <li>Everyone scans the QR code and secretly hides one boat.</li>
+      <li>The host drops bombs one at a time. Sunk boats are out.</li>
+      <li>The last boat afloat wins.</li>
+    </ol>
+    <div class="row" style="margin-top:16px">
+      <a href="Battleship.html" class="btn btn-secondary btn-sm">← 1-on-1 mode</a>
+      <span class="spacer"></span>
+      <button class="btn btn-secondary btn-sm sound-btn">🔊 Sound on</button>
+    </div>
+  </div>
+</section>
+
+<!-- JOIN -->
+<section id="s-join" class="screen center">
+  <div class="card narrow">
+    <h2>Join a game</h2>
+    <p class="small" style="margin:0 0 16px">The room code is on the big screen.</p>
+    <label class="label" for="join-code">Room code</label>
+    <input id="join-code" class="input code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+    <label class="label" for="join-name">Your name</label>
+    <input id="join-name" class="input" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Captain …">
+    <button id="btn-join-go" class="btn btn-primary">Join</button>
+    <button id="btn-join-back" class="btn btn-secondary">Back</button>
+  </div>
+</section>
+
+<!-- CONNECTING -->
+<section id="s-connecting" class="screen center">
+  <div class="card narrow">
+    <div class="spinner"></div>
+    <div id="connecting-text" class="small" style="font-size:1rem;margin-bottom:16px">Connecting…</div>
+    <button id="btn-connecting-cancel" class="btn btn-secondary">Cancel</button>
+  </div>
+</section>
+
+<!-- MESSAGE -->
+<section id="s-msg" class="screen center">
+  <div class="card narrow">
+    <h2 id="msg-title">—</h2>
+    <p id="msg-body" class="small" style="font-size:.95rem">—</p>
+    <button id="btn-msg-home" class="btn btn-primary">Back to start</button>
+  </div>
+</section>
+
+<!-- HOST: LOBBY -->
+<section id="s-hlobby" class="screen">
+  <div class="hl">
+    <div class="hl-left">
+      <div class="card">
+        <div class="stat-label" style="margin-bottom:8px">Join at</div>
+        <div id="hl-qr" class="qr-wrap"></div>
+        <div id="hl-url" class="url" style="margin-top:10px">—</div>
+        <div class="stat-label" style="margin:14px 0 6px">Room code</div>
+        <div id="hl-code" class="room-code">----</div>
+      </div>
+      <div class="card">
+        <div class="settings">
+          <div>
+            <label class="label" for="hl-n">Ocean size</label>
+            <select id="hl-n" class="input">
+              <option value="8">8 × 8 (fast)</option>
+              <option value="10">10 × 10 (classic)</option>
+              <option value="12">12 × 12 (long)</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="hl-len">Boat length</label>
+            <select id="hl-len" class="input">
+              <option value="2">2 squares</option>
+              <option value="3">3 squares</option>
+              <option value="4">4 squares</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hl-right card">
+      <div id="hl-sd" class="banner-sd" hidden></div>
+      <div class="row" style="margin-bottom:10px">
+        <h2 style="margin:0">Crew</h2>
+        <span class="spacer"></span>
+        <span id="hl-count" class="small">0 joined</span>
+      </div>
+      <div class="scroll"><div id="hl-players" class="chips"></div></div>
+      <p class="small" style="margin:10px 0">Tap a name to remove that player. Anyone who hasn't locked in a boat gets one placed at random when you start.</p>
+      <button id="hl-start" class="btn btn-primary" disabled>Start bombing ▶</button>
+      <div class="row" style="margin-top:10px">
+        <button class="btn btn-secondary btn-sm sound-btn">🔊 Sound on</button>
+        <span class="spacer"></span>
+        <button id="hl-close" class="btn btn-secondary btn-sm">Close room</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOST: BATTLE -->
+<section id="s-hbattle" class="screen">
+  <div class="hb">
+    <div class="hb-board"><div id="hb-board" class="board"></div></div>
+    <div class="hb-side">
+      <div class="card">
+        <div class="row" style="align-items:flex-end">
+          <div>
+            <div class="stat-label">Boats afloat</div>
+            <div class="big-num"><span id="hb-afloat">0</span><span class="of"> / <span id="hb-total">0</span></span></div>
+          </div>
+          <span class="spacer"></span>
+          <div style="text-align:right">
+            <div class="stat-label">Bombs</div>
+            <div class="big-num" style="color:var(--gold)"><span id="hb-bombs">0</span></div>
+          </div>
+        </div>
+        <div id="hb-last" class="last" style="margin-top:12px">Tap any square to drop a bomb.</div>
+      </div>
+      <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <div class="stat-label" style="margin-bottom:8px">Fleet</div>
+        <div class="scroll"><div id="hb-players" class="chips"></div></div>
+        <div id="hb-spect" class="small" style="margin-top:8px"></div>
+      </div>
+      <div class="tools">
+        <button id="hb-random" class="btn btn-secondary btn-sm">🎲 Random bomb</button>
+        <button id="hb-undo" class="btn btn-secondary btn-sm">↶ Undo</button>
+        <button class="btn btn-secondary btn-sm sound-btn">🔊 Sound on</button>
+        <span class="spacer"></span>
+        <button id="hb-end" class="btn btn-secondary btn-sm">End game</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOST: GAME OVER -->
+<section id="s-hover" class="screen center">
+  <div class="card narrow" style="max-width:640px">
+    <div class="kicker">Game over</div>
+    <h1 id="ho-title" style="font-size:clamp(2.2rem,7vmin,4.5rem)">—</h1>
+    <p id="ho-sub" class="small" style="font-size:1.1rem">—</p>
+    <div id="ho-standings" class="standings"></div>
+    <div style="margin-top:20px">
+      <button id="ho-sudden" class="btn btn-gold" hidden>⚔️ Sudden death for the tied players</button>
+      <button id="ho-new" class="btn btn-primary">New game (everyone)</button>
+      <div class="row" style="margin-top:10px">
+        <button id="ho-undo" class="btn btn-secondary btn-sm">↶ Undo last bomb</button>
+        <span class="spacer"></span>
+        <button id="ho-close" class="btn btn-secondary btn-sm">Close room</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PLAYER: PLACE -->
+<section id="s-place" class="screen">
+  <div class="pwrap">
+    <div class="ptop"><span id="pp-room">Room</span><span class="spacer"></span><b id="pp-name"></b><button class="btn btn-secondary btn-sm sound-btn">🔊</button></div>
+    <div id="pp-watch" class="card" style="text-align:center" hidden>
+      <h2>👀 Watch the big screen</h2>
+      <p id="pp-watch-text" class="small" style="font-size:.95rem"></p>
+    </div>
+    <div id="pp-main">
+      <div style="text-align:center;margin-bottom:10px">
+        <h2 id="pp-title">Hide your boat</h2>
+        <div id="pp-help" class="small"></div>
+      </div>
+      <div id="pp-board" class="board"></div>
+      <div id="pp-controls" class="row" style="margin-top:12px">
+        <button id="pp-rotate" class="btn btn-secondary">🔄 Turn</button>
+        <button id="pp-random" class="btn btn-secondary">🎲 Random</button>
+      </div>
+      <button id="pp-lock" class="btn btn-primary" style="margin-top:10px" disabled>Lock in my boat</button>
+      <div id="pp-locked" class="status safe" style="margin-top:12px" hidden>
+        <div id="pp-locked-text">✅ Locked in</div>
+        <div class="s2">Waiting for the host to start bombing…</div>
+        <button id="pp-move" class="btn btn-secondary btn-sm" style="margin-top:10px">Move my boat</button>
+      </div>
+    </div>
+    <div id="pp-count" class="small" style="text-align:center"></div>
+  </div>
+</section>
+
+<!-- PLAYER: BATTLE -->
+<section id="s-pbattle" class="screen">
+  <div class="pwrap">
+    <div class="ptop"><span id="pb-room">Room</span><span class="spacer"></span><b id="pb-name"></b><button class="btn btn-secondary btn-sm sound-btn">🔊</button></div>
+    <div id="pb-status" class="status safe">—</div>
+    <div class="stats2">
+      <div><b id="pb-afloat">0</b><span class="small">boats afloat</span></div>
+      <div><b id="pb-bombs">0</b><span class="small">bombs dropped</span></div>
+    </div>
+    <div id="pb-last" class="small" style="text-align:center;font-size:.95rem">Waiting for the first bomb…</div>
+    <div id="pb-board" class="board"></div>
+  </div>
+</section>
+
+<!-- PLAYER: GAME OVER -->
+<section id="s-pover" class="screen center">
+  <div class="card narrow">
+    <div class="kicker">Game over</div>
+    <h1 id="po-title">—</h1>
+    <p id="po-sub" class="small" style="font-size:1rem">—</p>
+    <p class="small">Waiting for the host to start the next game…</p>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* ================= Constants ================= */
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'nsparty1-';
+const LETTERS = 'ABCDEFGHIJKLMNOP';
+const MAX_PLAYERS = 150;
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'turn:openrelay.metered.ca:80', username:'openrelayproject', credential:'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username:'openrelayproject', credential:'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username:'openrelayproject', credential:'openrelayproject' },
+  ]
+};
+const K = { host:'nsparty-host', pid:'nsparty-pid', name:'nsparty-name', sound:'nsparty-sound', lastRoom:'nsparty-room' };
+
+/* ================= Small helpers ================= */
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} },
+};
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id)); }
+function toast(msg, ms=2800){
+  const t=el('div','toast',msg); $('toasts').appendChild(t);
+  setTimeout(()=>{ t.style.transition='opacity .3s'; t.style.opacity='0'; setTimeout(()=>t.remove(),320); }, ms);
+}
+function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+function randCode(){ let s=''; for(let i=0;i<4;i++) s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]; return s; }
+function randId(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-5); }
+function cellLabel(i,n){ return LETTERS[i%n]+(Math.floor(i/n)+1); }
+function cleanName(s){ return String(s||'').replace(/[\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().slice(0,16); }
+function cleanCode(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4); }
+function safeSend(conn,obj){ try{ if(conn && conn.open) conn.send(obj); }catch(e){} }
+function plural(n,w){ return n+' '+w+(n===1?'':'s'); }
+function listNames(names, max=6){
+  if(names.length<=max) return names.join(', ');
+  return names.slice(0,max).join(', ')+' and '+(names.length-max)+' more';
+}
+function libsOk(){
+  if(window.__peerjsLoadFailed || typeof Peer==='undefined'){
+    toast("Couldn't load the multiplayer library. Check your internet connection and reload the page.", 4500);
+    return false;
+  }
+  return true;
+}
+
+/* Boat geometry: cells are indexes y*n+x */
+function boatCells(anchor, orient, n, len){
+  let x=anchor%n, y=Math.floor(anchor/n);
+  if(orient==='H') x=Math.min(x,n-len); else y=Math.min(y,n-len);
+  const out=[];
+  for(let i=0;i<len;i++) out.push(orient==='H' ? y*n+x+i : (y+i)*n+x);
+  return out;
+}
+function randomBoat(n,len){
+  const orient=Math.random()<0.5?'H':'V';
+  const x=Math.floor(Math.random()*(orient==='H'?n-len+1:n));
+  const y=Math.floor(Math.random()*(orient==='V'?n-len+1:n));
+  return boatCells(y*n+x, orient, n, len);
+}
+function validBoat(cells,n,len){
+  if(!Array.isArray(cells) || cells.length!==len) return false;
+  if(!cells.every(c=>Number.isInteger(c) && c>=0 && c<n*n)) return false;
+  const s=[...cells].sort((a,b)=>a-b);
+  const horiz = s.every((c,i)=>c===s[0]+i) && (s[0]%n)+len<=n;
+  const vert = s.every((c,i)=>c===s[0]+i*n);
+  return horiz || vert;
+}
+function boatRange(cells,n){ const s=[...cells].sort((a,b)=>a-b); return cellLabel(s[0],n)+'–'+cellLabel(s[s.length-1],n); }
+
+/* Builds an n×n board with A.. / 1.. headers; returns the cell elements */
+function buildBoard(container, n, onTap){
+  container.innerHTML='';
+  container.style.gridTemplateColumns = container.style.gridTemplateRows = `0.6fr repeat(${n},1fr)`;
+  container.appendChild(el('div','hdr'));
+  for(let x=0;x<n;x++) container.appendChild(el('div','hdr',LETTERS[x]));
+  const cells=[];
+  for(let y=0;y<n;y++){
+    container.appendChild(el('div','hdr',String(y+1)));
+    for(let x=0;x<n;x++){ const c=el('div','cell'); c.dataset.i=y*n+x; container.appendChild(c); cells.push(c); }
+  }
+  container.onclick = onTap ? (e)=>{ const c=e.target.closest('.cell'); if(c && container.contains(c)) onTap(+c.dataset.i); } : null;
+  return cells;
+}
+
+/* ================= Audio ================= */
+const AU = { on: store.get(K.sound)!=='off', ctx:null };
+function actx(){
+  if(!AU.ctx){ try{ AU.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } }
+  if(AU.ctx.state==='suspended'){ try{ AU.ctx.resume(); }catch(e){} }
+  return AU.ctx;
+}
+function tone(freq,dur,type='sine',vol=.2,delay=0,toFreq){
+  if(!AU.on) return; const c=actx(); if(!c) return;
+  try{
+    const o=c.createOscillator(), g=c.createGain(), t=c.currentTime+delay;
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    if(toFreq) o.frequency.exponentialRampToValueAtTime(toFreq,t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+.05);
+  }catch(e){}
+}
+function noise(dur,vol=.5,freq=600,delay=0){
+  if(!AU.on) return; const c=actx(); if(!c) return;
+  try{
+    const len=Math.floor(c.sampleRate*dur), b=c.createBuffer(1,len,c.sampleRate), d=b.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+    const s=c.createBufferSource(); s.buffer=b;
+    const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+    const g=c.createGain(); g.gain.value=vol;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(c.currentTime+delay);
+  }catch(e){}
+}
+const SFX = {
+  whistle:()=>tone(1500,.9,'sine',.12,0,320),
+  boom:()=>{ noise(1.1,.9,500); tone(90,.6,'sine',.5,0,40); },
+  splash:()=>noise(.55,.35,2400),
+  sunk:()=>{ noise(1.5,.95,350); [300,200,120].forEach((f,i)=>tone(f,.32,'sawtooth',.16,.15+i*.16)); },
+  join:()=>tone(880,.08,'sine',.12),
+  tick:()=>tone(700,.05,'sine',.1),
+  win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,.26,'triangle',.22,i*.14)),
+};
+function refreshSound(){
+  document.querySelectorAll('.sound-btn').forEach(b=>{
+    b.textContent = b.closest('.ptop') ? (AU.on?'🔊':'🔇') : (AU.on?'🔊 Sound on':'🔇 Sound off');
+  });
+}
+document.querySelectorAll('.sound-btn').forEach(b=>b.addEventListener('click',()=>{
+  AU.on=!AU.on; store.set(K.sound, AU.on?'on':'off'); refreshSound(); if(AU.on) SFX.tick();
+}));
+refreshSound();
+
+function confetti(){
+  const colors=['#2dd4bf','#38bdf8','#fbbf24','#f87171','#a78bfa'];
+  for(let i=0;i<80;i++){
+    const c=el('div','confetti');
+    c.style.left=Math.random()*100+'vw';
+    c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(1.8+Math.random()*1.6)+'s';
+    c.style.animationDelay=(Math.random()*.5)+'s';
+    document.body.appendChild(c); setTimeout(()=>c.remove(),4200);
+  }
+}
+
+/* Keep the screen awake during a game (projector laptop and phones) */
+let wakeLock=null;
+async function keepAwake(){
+  try{
+    if('wakeLock' in navigator && !wakeLock){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release',()=>{ wakeLock=null; });
+    }
+  }catch(e){}
+}
+
+let cancelAction=null;
+$('btn-connecting-cancel').addEventListener('click',()=>{ const f=cancelAction; cancelAction=null; if(f) f(); });
+
+/* =====================================================================
+   HOST — the big screen is the hub and the single source of truth.
+   ===================================================================== */
+const H = {
+  active:false, code:null, peer:null, conns:new Map(), resume:false,
+  settings:{ n:10, len:3 }, phase:'lobby',
+  players:{}, bombs:[], hitsAt:{}, lastBomb:null, winners:[], suddenDeath:null, history:[],
+  busy:false, openFails:0, idWaits:0, sweepTimer:null, cellEls:null, boardN:0, qrFor:null,
+};
+
+function hostSave(){
+  if(!H.active) return;
+  const players={};
+  for(const [pid,p] of Object.entries(H.players)){
+    players[pid]={ name:p.name, cells:p.cells, hits:p.hits, alive:p.alive, out:p.out, inGame:p.inGame, joinedAt:p.joinedAt };
+  }
+  store.set(K.host, JSON.stringify({
+    code:H.code, settings:H.settings, phase:H.phase, players, bombs:H.bombs, hitsAt:H.hitsAt,
+    lastBomb:H.lastBomb, winners:H.winners, suddenDeath:H.suddenDeath, history:H.history.slice(-25), savedAt:Date.now(),
+  }));
+}
+function loadSavedHost(){
+  try{
+    const s=JSON.parse(store.get(K.host)||'null');
+    if(s && s.code && Date.now()-s.savedAt < 8*3600*1000) return s;
+  }catch(e){}
+  return null;
+}
+
+function startHosting(saved){
+  if(!libsOk()) return;
+  actx();
+  H.active=true; H.conns=new Map(); H.busy=false; H.openFails=0; H.idWaits=0; H.cellEls=null; H.boardN=0; H.qrFor=null;
+  if(saved){
+    H.resume=true; H.code=saved.code; H.settings=saved.settings; H.phase=saved.phase; H.bombs=saved.bombs||[];
+    H.hitsAt=saved.hitsAt||{}; H.lastBomb=saved.lastBomb||null; H.winners=saved.winners||[];
+    H.suddenDeath=saved.suddenDeath||null; H.history=saved.history||[];
+    H.players={};
+    for(const [pid,p] of Object.entries(saved.players||{})) H.players[pid]={...p, connected:false, lastSeen:0};
+  }else{
+    H.resume=false; H.code=randCode(); H.settings={n:10,len:3}; H.phase='lobby'; H.players={};
+    H.bombs=[]; H.hitsAt={}; H.lastBomb=null; H.winners=[]; H.suddenDeath=null; H.history=[];
+  }
+  $('connecting-text').textContent = saved ? `Reopening room ${H.code}…` : 'Opening a room…';
+  showScreen('s-connecting');
+  cancelAction=()=>{ hostClose(!saved); goHome(); };
+  openHostPeer();
+}
+
+function openHostPeer(){
+  if(!H.active) return;
+  try{ if(H.peer) H.peer.destroy(); }catch(e){}
+  let peer;
+  try{ peer=new Peer(PEER_PREFIX+H.code.toLowerCase(), { config:ICE_CONFIG }); }
+  catch(e){ return hostOpenFailed(); }
+  H.peer=peer;
+  let opened=false;
+  const timer=setTimeout(()=>{ if(!opened && H.peer===peer) hostOpenFailed(); }, 12000);
+  peer.on('open',()=>{ if(H.peer!==peer) return; opened=true; clearTimeout(timer); H.openFails=0; H.idWaits=0; onHostOpen(); });
+  peer.on('connection', conn=>{ if(H.peer===peer) hostOnConnection(conn); });
+  peer.on('disconnected',()=>{
+    if(H.peer!==peer || peer.destroyed) return;
+    setTimeout(()=>{ try{ if(H.peer===peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }catch(e){} }, 1500);
+  });
+  peer.on('error', err=>{
+    if(H.peer!==peer) return;
+    const type=err && err.type;
+    if(type==='unavailable-id'){
+      clearTimeout(timer);
+      if(H.resume){
+        // After a refresh the signaling server can hold the old id for a little while.
+        if(++H.idWaits<=25){
+          $('connecting-text').textContent=`Waiting for room ${H.code} to free up…`;
+          setTimeout(()=>{ if(H.active && H.peer===peer) openHostPeer(); }, 3000);
+        }else{ toast("Couldn't reopen that room. Start a new one.",4000); hostClose(true); goHome(); }
+      }else{ H.code=randCode(); openHostPeer(); }
+      return;
+    }
+    if(!opened){ clearTimeout(timer); hostOpenFailed(); }
+  });
+}
+function hostOpenFailed(){
+  if(!H.active) return;
+  if(++H.openFails>5){ toast("Couldn't reach the game server. Check the internet connection and try again.",4500); hostClose(false); goHome(); return; }
+  $('connecting-text').textContent='Still trying to open the room…';
+  setTimeout(()=>{ if(H.active) openHostPeer(); }, 2000);
+}
+function onHostOpen(){
+  keepAwake();
+  if(!H.sweepTimer) H.sweepTimer=setInterval(hostSweep, 4000);
+  cancelAction=null;
+  hostSave();
+  hostShowPhase();
+  if(H.resume) toast('Room reopened. Phones will reconnect on their own.', 3500);
+}
+function hostShowPhase(){
+  if(H.phase==='lobby'){ showScreen('s-hlobby'); renderLobby(); }
+  else if(H.phase==='battle'){ showScreen('s-hbattle'); renderHostBattle(); }
+  else { showScreen('s-hover'); renderHostOver(false); }
+}
+function hostClose(clearSaved){
+  for(const c of H.conns.values()) safeSend(c,{t:'closed'});
+  const peer=H.peer; H.peer=null;
+  setTimeout(()=>{ try{ peer && peer.destroy(); }catch(e){} }, 400);
+  clearInterval(H.sweepTimer); H.sweepTimer=null;
+  H.active=false; H.conns=new Map();
+  if(clearSaved) store.del(K.host);
+}
+
+function hostOnConnection(conn){
+  conn.on('data', msg=>hostOnData(conn,msg));
+  conn.on('close', ()=>hostConnGone(conn));
+  conn.on('error', ()=>hostConnGone(conn));
+}
+function hostConnGone(conn){
+  const pid=conn._pid;
+  if(pid && H.conns.get(pid)===conn){
+    H.conns.delete(pid);
+    const p=H.players[pid]; if(p){ p.connected=false; hostRenderPlayers(); }
+  }
+}
+function uniqueName(name){
+  const taken=new Set(Object.values(H.players).map(p=>p.name.toLowerCase()));
+  if(!taken.has(name.toLowerCase())) return name;
+  const base=name.slice(0,13);
+  for(let i=2;;i++){ const cand=base+' '+i; if(!taken.has(cand.toLowerCase())) return cand; }
+}
+function canPlace(pid){ return !H.suddenDeath || H.suddenDeath.includes(pid); }
+
+function hostOnData(conn,msg){
+  if(!H.active || !msg || typeof msg!=='object') return;
+  if(msg.t==='hello'){
+    const pid=String(msg.pid||'').slice(0,40);
+    if(!pid) return;
+    let p=H.players[pid];
+    if(!p){
+      if(Object.keys(H.players).length>=MAX_PLAYERS){ safeSend(conn,{t:'full'}); return; }
+      p=H.players[pid]={ name:uniqueName(cleanName(msg.name)||'Sailor'), cells:null, hits:[], alive:true, out:null,
+                         inGame:false, connected:true, lastSeen:Date.now(), joinedAt:Date.now() };
+      if(H.phase==='lobby') SFX.join();
+    }
+    const old=H.conns.get(pid);
+    if(old && old!==conn){ old._pid=null; try{ old.close(); }catch(e){} }
+    conn._pid=pid; H.conns.set(pid,conn);
+    p.connected=true; p.lastSeen=Date.now();
+    hostSendState(pid); hostRenderPlayers(); hostSave();
+    return;
+  }
+  const pid=conn._pid; if(!pid) return;
+  const p=H.players[pid]; if(!p) return;
+  p.lastSeen=Date.now();
+  if(!p.connected){ p.connected=true; hostRenderPlayers(); }
+  switch(msg.t){
+    case 'ping': safeSend(conn,{t:'pong'}); break;
+    case 'place':
+      if(H.phase==='lobby' && canPlace(pid) && validBoat(msg.cells,H.settings.n,H.settings.len)){
+        p.cells=msg.cells.slice(); hostRenderPlayers(); hostSave();
+      }
+      hostSendState(pid);
+      break;
+    case 'unplace':
+      if(H.phase==='lobby'){ p.cells=null; hostRenderPlayers(); hostSave(); }
+      hostSendState(pid);
+      break;
+    case 'leave':
+      H.conns.delete(pid);
+      if(H.phase==='lobby' || !p.inGame) delete H.players[pid]; else p.connected=false;
+      hostRenderPlayers(); hostSave();
+      break;
+  }
+}
+function hostSweep(){
+  const now=Date.now(); let changed=false;
+  for(const [pid,p] of Object.entries(H.players)){
+    if(p.connected && now-p.lastSeen>15000){
+      p.connected=false; changed=true;
+      const c=H.conns.get(pid); if(c){ H.conns.delete(pid); c._pid=null; try{ c.close(); }catch(e){} }
+    }
+  }
+  if(changed) hostRenderPlayers();
+}
+
+function inGamePids(){ return Object.keys(H.players).filter(pid=>H.players[pid].inGame); }
+function viewFor(pid){
+  const p=H.players[pid];
+  const ig=inGamePids();
+  const nameOf=id=>H.players[id]?H.players[id].name:'?';
+  return {
+    t:'state', room:H.code, phase:H.phase, settings:H.settings,
+    me:{ name:p.name, cells:p.cells, hits:p.hits, alive:p.alive, out:p.out, inGame:p.inGame, canPlace:canPlace(pid) },
+    bombs:H.bombs, hitsAt:H.hitsAt, lastBomb:H.lastBomb,
+    afloat:ig.filter(id=>H.players[id].alive).length, total:ig.length,
+    joined:Object.keys(H.players).length,
+    winners:H.winners.map(nameOf), youWon:H.winners.includes(pid),
+    suddenDeath:H.suddenDeath ? H.suddenDeath.map(nameOf) : null,
+  };
+}
+function hostSendState(pid){ const c=H.conns.get(pid); if(c) safeSend(c, viewFor(pid)); }
+function hostBroadcast(){ for(const pid of Object.keys(H.players)) hostSendState(pid); }
+function hostRenderPlayers(){
+  if(H.phase==='lobby') renderLobbyPlayers();
+  else if(H.phase==='battle') renderHostSide();
+}
+
+/* ---------- Lobby ---------- */
+function joinUrl(){ return location.origin+location.pathname+'?room='+H.code; }
+function renderLobby(){
+  $('hl-code').textContent=H.code;
+  const url=joinUrl();
+  const isFile=location.protocol==='file:';
+  $('hl-url').textContent = isFile ? 'Open this page from its web link so phones can scan in.' : url.replace(/^https?:\/\//,'');
+  if(H.qrFor!==url){
+    H.qrFor=url; const box=$('hl-qr'); box.innerHTML='';
+    if(!isFile && typeof QRCode!=='undefined' && !window.__qrLoadFailed){
+      try{ new QRCode(box,{ text:url, width:460, height:460, colorDark:'#04141f', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M }); box.hidden=false; }
+      catch(e){ box.hidden=true; }
+    }else box.hidden=true;
+  }
+  $('hl-n').value=String(H.settings.n); $('hl-len').value=String(H.settings.len);
+  $('hl-n').disabled=$('hl-len').disabled=!!H.suddenDeath;
+  const sd=$('hl-sd');
+  if(H.suddenDeath){
+    sd.hidden=false;
+    sd.textContent='⚔️ Sudden death: '+H.suddenDeath.map(id=>H.players[id]?H.players[id].name:'?').join(' vs ')+'. Only they place new boats.';
+  }else sd.hidden=true;
+  renderLobbyPlayers();
+}
+function renderLobbyPlayers(){
+  const list=$('hl-players'); list.innerHTML='';
+  const pids=Object.keys(H.players).sort((a,b)=>H.players[a].joinedAt-H.players[b].joinedAt);
+  let placed=0, eligible=0;
+  for(const pid of pids){
+    const p=H.players[pid], part=canPlace(pid);
+    if(part && (p.cells || p.connected)) eligible++;
+    if(part && p.cells) placed++;
+    const chip=el('span','chip kickable'+(part && p.cells?' ready':'')+(!p.connected?' off':'')+(!part?' watch':''));
+    chip.appendChild(el('span','dot'));
+    chip.appendChild(el('span','nm',p.name));
+    if(!p.connected) chip.appendChild(el('span','tag','offline'));
+    chip.title='Tap to remove';
+    chip.addEventListener('click',()=>{
+      if(!confirm(`Remove ${p.name} from the room?`)) return;
+      const c=H.conns.get(pid); if(c){ safeSend(c,{t:'kicked'}); setTimeout(()=>{ try{ c.close(); }catch(e){} },300); }
+      H.conns.delete(pid); delete H.players[pid];
+      if(H.suddenDeath) H.suddenDeath=H.suddenDeath.filter(x=>x!==pid);
+      renderLobby(); hostSave();
+    });
+    list.appendChild(chip);
+  }
+  if(!pids.length) list.appendChild(el('div','small','Waiting for players to scan the code…'));
+  $('hl-count').textContent=`${pids.length} joined · ${placed} locked in`;
+  $('hl-start').disabled = eligible<2;
+}
+function onSettingsChange(){
+  if(H.phase!=='lobby' || H.suddenDeath) return;
+  H.settings={ n:+$('hl-n').value, len:+$('hl-len').value };
+  for(const p of Object.values(H.players)) p.cells=null;
+  renderLobby(); hostBroadcast(); hostSave();
+  toast('Ocean changed. Everyone needs to place their boat again.');
+}
+$('hl-n').addEventListener('change',onSettingsChange);
+$('hl-len').addEventListener('change',onSettingsChange);
+
+function hostToLobby(){
+  H.phase='lobby';
+  for(const p of Object.values(H.players)){ p.cells=null; p.hits=[]; p.alive=true; p.out=null; p.inGame=false; }
+  H.bombs=[]; H.hitsAt={}; H.lastBomb=null; H.winners=[]; H.history=[];
+  showScreen('s-hlobby'); renderLobby(); hostBroadcast(); hostSave();
+}
+function hostStart(){
+  if(H.phase!=='lobby') return;
+  const {n,len}=H.settings;
+  const eligible=Object.keys(H.players).filter(pid=>{ const p=H.players[pid]; return canPlace(pid) && (p.cells || p.connected); });
+  if(eligible.length<2){ toast('You need at least 2 players to start.'); return; }
+  let auto=0;
+  for(const [pid,p] of Object.entries(H.players)){
+    p.inGame=eligible.includes(pid); p.hits=[]; p.alive=true; p.out=null;
+    if(p.inGame && !p.cells){ p.cells=randomBoat(n,len); auto++; }
+  }
+  H.bombs=[]; H.hitsAt={}; H.lastBomb=null; H.winners=[]; H.history=[]; H.phase='battle';
+  actx(); keepAwake();
+  showScreen('s-hbattle'); renderHostBattle(); hostBroadcast(); hostSave();
+  if(auto) toast(`Placed ${plural(auto,'boat')} at random for players who didn't lock in.`, 3500);
+}
+$('hl-start').addEventListener('click',hostStart);
+$('hl-close').addEventListener('click',()=>{ if(confirm('Close this room? Everyone will be disconnected.')){ hostClose(true); goHome(); } });
+
+/* ---------- Battle ---------- */
+function renderHostBattle(){
+  const n=H.settings.n;
+  if(!H.cellEls || H.boardN!==n){ H.cellEls=buildBoard($('hb-board'), n, i=>hostBomb(i)); H.boardN=n; }
+  const bombed=new Set(H.bombs);
+  const newest=H.lastBomb ? H.lastBomb.idx : -1;
+  H.cellEls.forEach((c,i)=>{
+    c.textContent='';
+    if(bombed.has(i)){
+      const k=H.hitsAt[i]||0;
+      if(k>0){
+        c.className='cell hitcell';
+        c.appendChild(document.createTextNode('💥'));
+        if(k>1) c.appendChild(el('span','cnt','×'+k));
+      }else c.className='cell miss';
+    }else c.className='cell tap';
+    if(i===newest) c.classList.add('newest');
+  });
+  renderHostSide();
+}
+function renderHostSide(){
+  const ig=inGamePids();
+  const alive=ig.filter(id=>H.players[id].alive), sunk=ig.filter(id=>!H.players[id].alive);
+  $('hb-afloat').textContent=alive.length; $('hb-total').textContent=ig.length; $('hb-bombs').textContent=H.bombs.length;
+  const lb=H.lastBomb;
+  if(lb){
+    $('hb-last').textContent = lb.sunk.length ? `Bomb #${lb.num} on ${lb.label}: sank ${listNames(lb.sunk,4)}`
+      : lb.hits ? `Bomb #${lb.num} on ${lb.label}: ${plural(lb.hits,'boat')} hit`
+      : `Bomb #${lb.num} on ${lb.label}: splash, nobody there`;
+  }else{
+    $('hb-last').textContent=`Room ${H.code} · Tap any square to drop the first bomb.`;
+  }
+  const list=$('hb-players'); list.innerHTML='';
+  alive.sort((a,b)=>H.players[a].name.localeCompare(H.players[b].name, undefined, {numeric:true, sensitivity:'base'}));
+  sunk.sort((a,b)=>H.players[b].out-H.players[a].out);
+  for(const pid of alive.concat(sunk)){
+    const p=H.players[pid];
+    const chip=el('span','chip '+(p.alive?'alive':'sunk')+(!p.connected?' off':''));
+    chip.appendChild(el('span','dot'));
+    chip.appendChild(el('span','nm',p.name));
+    if(!p.alive) chip.appendChild(el('span','tag','#'+p.out));
+    else if(p.hits.length) chip.appendChild(el('span','tag','🔥'.repeat(p.hits.length)));
+    list.appendChild(chip);
+  }
+  const spect=Object.keys(H.players).length-ig.length;
+  $('hb-spect').textContent = spect ? `${plural(spect,'player')} watching (they'll play next game)` : '';
+  $('hb-undo').disabled = !H.history.length || H.busy;
+}
+function hostCell(i){ return H.cellEls && H.cellEls[i]; }
+function hostBomb(i){
+  if(H.phase!=='battle' || H.busy) return;
+  const n=H.settings.n;
+  if(i<0 || i>=n*n) return;
+  if(H.bombs.includes(i)){ toast(cellLabel(i,n)+' was already bombed'); return; }
+  H.busy=true; $('hb-undo').disabled=true;
+  const c=hostCell(i); if(c){ c.className='cell target'; }
+  SFX.whistle();
+  setTimeout(()=>{ H.busy=false; resolveBomb(i); }, 900);
+}
+function hostSnapshot(){
+  const players={};
+  for(const [pid,p] of Object.entries(H.players)) players[pid]={ hits:p.hits.slice(), alive:p.alive, out:p.out, inGame:p.inGame, cells:p.cells };
+  return JSON.stringify({ players, bombs:H.bombs, hitsAt:H.hitsAt, lastBomb:H.lastBomb, winners:H.winners, phase:H.phase });
+}
+function resolveBomb(i){
+  if(H.phase!=='battle') return;
+  const n=H.settings.n;
+  H.history.push(hostSnapshot()); if(H.history.length>60) H.history.shift();
+  H.bombs.push(i);
+  const num=H.bombs.length;
+  const alive=inGamePids().filter(pid=>H.players[pid].alive);
+  const hitPids=alive.filter(pid=>H.players[pid].cells.includes(i));
+  hitPids.forEach(pid=>H.players[pid].hits.push(i));
+  const sinking=hitPids.filter(pid=>H.players[pid].hits.length>=H.players[pid].cells.length);
+  H.hitsAt[i]=hitPids.length;
+  let tie=false;
+  if(sinking.length && sinking.length===alive.length){
+    // This bomb would sink every boat still afloat, so they share the win.
+    tie=sinking.length>1; H.winners=sinking.slice(); H.phase='over';
+  }else{
+    sinking.forEach(pid=>{ H.players[pid].alive=false; H.players[pid].out=num; });
+    const left=alive.filter(pid=>H.players[pid].alive);
+    if(left.length<=1){ H.winners=left; H.phase='over'; }
+  }
+  const sunkNames = tie ? [] : sinking.map(pid=>H.players[pid].name);
+  H.lastBomb={ idx:i, label:cellLabel(i,n), num, hits:hitPids.length, sunk:sunkNames, tie };
+
+  renderHostBattle();
+  if(tie){ showBanner('tie',`🤝 ${H.lastBomb.label}`,`It would sink everyone left. ${listNames(H.winners.map(id=>H.players[id].name))} tie!`); SFX.sunk(); }
+  else if(sunkNames.length){ showBanner('sunk',`☠️ ${H.lastBomb.label}: SUNK!`, listNames(sunkNames)); SFX.sunk(); }
+  else if(hitPids.length){ showBanner('hit',`💥 ${H.lastBomb.label}: HIT!`, `${plural(hitPids.length,'boat')} damaged`); SFX.boom(); }
+  else { showBanner('miss',`🌊 ${H.lastBomb.label}`,'Splash. Nobody there.'); SFX.splash(); }
+  hostBroadcast(); hostSave();
+  if(H.phase==='over'){
+    setTimeout(()=>{ if(H.active && H.phase==='over'){ showScreen('s-hover'); renderHostOver(true); } }, 2800);
+  }
+}
+let bannerTimer=null;
+function showBanner(kind,big,sub){
+  const b=$('banner'); b.className=kind+' show';
+  b.querySelector('.big').textContent=big; b.querySelector('.sub').textContent=sub;
+  clearTimeout(bannerTimer); bannerTimer=setTimeout(()=>b.classList.remove('show'), 2400);
+}
+function hostRandomBomb(){
+  if(H.phase!=='battle' || H.busy) return;
+  const n=H.settings.n, bombed=new Set(H.bombs), free=[];
+  for(let i=0;i<n*n;i++) if(!bombed.has(i)) free.push(i);
+  if(free.length) hostBomb(free[Math.floor(Math.random()*free.length)]);
+}
+function hostUndo(){
+  if(H.busy || !H.history.length) return;
+  const s=JSON.parse(H.history.pop());
+  for(const [pid,v] of Object.entries(s.players)){ const p=H.players[pid]; if(p) Object.assign(p,v); }
+  H.bombs=s.bombs; H.hitsAt=s.hitsAt; H.lastBomb=s.lastBomb; H.winners=s.winners; H.phase=s.phase;
+  $('banner').classList.remove('show');
+  hostShowPhase(); hostBroadcast(); hostSave();
+  toast('Undid the last bomb');
+}
+$('hb-random').addEventListener('click',hostRandomBomb);
+$('hb-undo').addEventListener('click',hostUndo);
+$('ho-undo').addEventListener('click',hostUndo);
+$('hb-end').addEventListener('click',()=>{ if(confirm('End this game and go back to the lobby?')){ H.suddenDeath=null; hostToLobby(); } });
+document.addEventListener('keydown',e=>{
+  if(!H.active || H.phase!=='battle' || e.target.tagName==='INPUT') return;
+  if(e.key==='r' || e.key==='R') hostRandomBomb();
+  if((e.key==='z' || e.key==='Z') && (e.ctrlKey || e.metaKey)){ e.preventDefault(); hostUndo(); }
+});
+
+/* ---------- Game over ---------- */
+function renderHostOver(celebrate){
+  const names=H.winners.map(id=>H.players[id]?H.players[id].name:'?');
+  $('ho-title').textContent = names.length===1 ? `🏆 ${names[0]} wins!` : `🤝 It's a tie!`;
+  $('ho-sub').textContent = names.length===1
+    ? `Last boat afloat after ${plural(H.bombs.length,'bomb')}.`
+    : `${names.join(' & ')} would all have gone down on the same bomb.`;
+  $('ho-sudden').hidden = names.length<2;
+  const box=$('ho-standings'); box.innerHTML='';
+  const groups={};
+  for(const pid of inGamePids()){ const p=H.players[pid]; if(!p.alive && !H.winners.includes(pid)) (groups[p.out]=groups[p.out]||[]).push(p.name); }
+  Object.keys(groups).map(Number).sort((a,b)=>b-a).slice(0,5).forEach((num,rank)=>{
+    box.appendChild(el('div','',`${rank===0?'🥈 Last to sink':'Sunk'} (bomb #${num}): ${listNames(groups[num],5)}`));
+  });
+  if(celebrate){ SFX.win(); confetti(); }
+}
+$('ho-new').addEventListener('click',()=>{ H.suddenDeath=null; hostToLobby(); });
+$('ho-sudden').addEventListener('click',()=>{ H.suddenDeath=H.winners.slice(); hostToLobby(); });
+$('ho-close').addEventListener('click',()=>{ if(confirm('Close this room? Everyone will be disconnected.')){ hostClose(true); goHome(); } });
+
+/* =====================================================================
+   PLAYER — a phone that talks only to the big screen.
+   ===================================================================== */
+const P = {
+  active:false, peer:null, conn:null, room:null, pid:null, name:'',
+  state:null, lastPhase:null, everConnected:false, lastMsg:0, pingTimer:null, retryTimer:null, retryPending:false, retries:0, kicked:false,
+  orient:'H', anchor:null, localCells:null, settingsKey:'', prevBombs:null, lockPending:false,
+  placeEls:null, placeN:0, battleEls:null, battleN:0, overShown:null,
+};
+P.pid = store.get(K.pid) || (()=>{ const id=randId(); store.set(K.pid,id); return id; })();
+
+function playerJoin(room,name){
+  if(!libsOk()) return;
+  actx();
+  Object.assign(P,{ active:true, room, name, everConnected:false, kicked:false, state:null, prevBombs:null, retries:0, retryPending:false, overShown:null });
+  store.set(K.name,name); store.set(K.lastRoom,room);
+  $('connecting-text').textContent=`Joining room ${room}…`;
+  showScreen('s-connecting');
+  cancelAction=()=>{ playerLeave(true); showScreen('s-join'); };
+  playerConnect();
+  if(!P.pingTimer) P.pingTimer=setInterval(playerTick, 4000);
+}
+function playerConnect(){
+  if(!P.active) return;
+  const peerOk = P.peer && !P.peer.destroyed && !P.peer.disconnected && P.peer.open;
+  if(peerOk) return playerDial();
+  try{ if(P.peer) P.peer.destroy(); }catch(e){}
+  let peer;
+  try{ peer=new Peer({ config:ICE_CONFIG }); }catch(e){ return playerRetry(); }
+  P.peer=peer;
+  const timer=setTimeout(()=>{ if(P.peer===peer && !peer.open) playerRetry(); }, 10000);
+  peer.on('open',()=>{ clearTimeout(timer); if(P.peer===peer) playerDial(); });
+  peer.on('disconnected',()=>{
+    if(P.peer!==peer || peer.destroyed) return;
+    setTimeout(()=>{ try{ if(P.peer===peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }catch(e){} }, 1000);
+  });
+  peer.on('error',err=>{
+    if(P.peer!==peer) return;
+    clearTimeout(timer);
+    if(err && err.type==='peer-unavailable' && !P.everConnected){
+      playerFail(`Room ${P.room} wasn't found. Check the code on the big screen.`); return;
+    }
+    playerRetry();
+  });
+}
+function playerDial(){
+  if(!P.active) return;
+  if(P.conn){ const old=P.conn; old._dead=true; try{ old.close(); }catch(e){} }
+  const conn=P.peer.connect(PEER_PREFIX+P.room.toLowerCase(), { reliable:true });
+  P.conn=conn;
+  const timer=setTimeout(()=>{ if(P.conn===conn && !conn.open) playerRetry(); }, 10000);
+  conn.on('open',()=>{
+    clearTimeout(timer); if(P.conn!==conn) return;
+    P.lastMsg=Date.now();
+    safeSend(conn,{ t:'hello', pid:P.pid, name:P.name });
+  });
+  conn.on('data',msg=>{ if(P.conn!==conn) return; P.lastMsg=Date.now(); P.retries=0; playerOnData(msg); });
+  conn.on('close',()=>{ if(P.conn===conn && !conn._dead) playerRetry(); });
+  conn.on('error',()=>{ if(P.conn===conn && !conn._dead) playerRetry(); });
+}
+function playerRetry(){
+  if(!P.active || P.kicked || P.retryPending) return;
+  P.retries++;
+  if(!P.everConnected && P.retries>4){ playerFail(`Couldn't connect to room ${P.room}. Check your internet and the code.`); return; }
+  if(P.everConnected) setNet(true);
+  P.retryPending=true;
+  clearTimeout(P.retryTimer);
+  P.retryTimer=setTimeout(()=>{
+    P.retryPending=false;
+    if(!P.active) return;
+    if(P.retries%3===0){ try{ P.peer && P.peer.destroy(); }catch(e){} P.peer=null; }
+    playerConnect();
+  }, Math.min(800*P.retries, 5000));
+}
+function playerFail(msg){ playerLeave(false); toast(msg,4500); showScreen('s-join'); }
+function playerLeave(sayBye){
+  if(sayBye && P.conn) safeSend(P.conn,{t:'leave'});
+  P.active=false; P.retryPending=false;
+  clearTimeout(P.retryTimer); clearInterval(P.pingTimer); P.pingTimer=null;
+  const peer=P.peer, conn=P.conn; P.peer=null; P.conn=null;
+  if(conn) conn._dead=true;
+  setTimeout(()=>{ try{ peer && peer.destroy(); }catch(e){} }, 300);
+  setNet(false);
+}
+function playerTick(){
+  if(!P.active) return;
+  if(P.conn && P.conn.open) safeSend(P.conn,{t:'ping'});
+  if(P.everConnected && Date.now()-P.lastMsg>12000) playerRetry();
+}
+function setNet(show){ $('netbar').classList.toggle('show', !!show); }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible') return;
+  if(H.active || P.active) keepAwake();
+  if(P.active && P.everConnected && Date.now()-P.lastMsg>6000){ P.retries=0; playerRetry(); }
+});
+
+function msgScreen(title,body){ $('msg-title').textContent=title; $('msg-body').textContent=body; showScreen('s-msg'); }
+function playerOnData(msg){
+  if(!msg || typeof msg!=='object') return;
+  switch(msg.t){
+    case 'state':
+      if(!P.everConnected){ P.everConnected=true; cancelAction=null; keepAwake(); }
+      setNet(false); playerApplyState(msg); break;
+    case 'pong': setNet(false); break;
+    case 'kicked': P.kicked=true; playerLeave(false); msgScreen('Removed from the room','The host removed you from this game.'); break;
+    case 'closed': playerLeave(false); msgScreen('Room closed','The host closed this game. Thanks for playing!'); break;
+    case 'full': playerLeave(false); msgScreen('Room is full',`This room already has ${MAX_PLAYERS} players.`); break;
+  }
+}
+function playerApplyState(s){
+  P.state=s; P.name=s.me.name; P.lockPending=false;
+  const key=s.room+':'+s.settings.n+'x'+s.settings.len;
+  const newRound = s.phase==='lobby' && P.lastPhase && P.lastPhase!=='lobby';
+  P.lastPhase=s.phase;
+  if(P.settingsKey!==key || newRound){ P.settingsKey=key; P.localCells=null; P.anchor=null; P.orient='H'; }
+  if(s.phase==='lobby'){
+    P.prevBombs=0; P.overShown=null;
+    if(s.me.cells){
+      P.localCells=s.me.cells.slice();
+      const sorted=[...s.me.cells].sort((a,b)=>a-b);
+      P.anchor=sorted[0]; P.orient=(sorted[1]-sorted[0]===1)?'H':'V';
+    }
+    showScreen('s-place'); renderPlace();
+    return;
+  }
+  const nb=s.bombs.length;
+  const fresh = P.prevBombs!==null && nb>P.prevBombs && s.lastBomb && s.lastBomb.num===nb;
+  P.prevBombs=nb;
+  if(s.phase==='battle'){ showScreen('s-pbattle'); renderPBattle(fresh); return; }
+  // Game over: let the final bomb land on screen first, then show the result.
+  if(fresh){
+    showScreen('s-pbattle'); renderPBattle(true);
+    setTimeout(()=>{ if(P.state===s){ showScreen('s-pover'); renderPOver(); } }, 2400);
+  }else{ showScreen('s-pover'); renderPOver(); }
+}
+
+/* ---------- Placement ---------- */
+function renderPlace(){
+  const s=P.state, {n,len}=s.settings;
+  $('pp-room').textContent=`Room ${s.room}`; $('pp-name').textContent=s.me.name;
+  $('pp-count').textContent=`${plural(s.joined,'player')} in the room`;
+  const can=s.me.canPlace;
+  $('pp-watch').hidden=can; $('pp-main').hidden=!can;
+  if(!can){
+    $('pp-watch-text').textContent = s.suddenDeath ? `Sudden death: ${s.suddenDeath.join(' vs ')}! You'll be back in the next game.` : 'Hang tight…';
+    return;
+  }
+  $('pp-title').textContent = s.suddenDeath ? '⚔️ Sudden death! Hide a new boat' : 'Hide your boat';
+  $('pp-help').textContent = `Tap the grid to place your ${len}-square boat. Tap the boat to turn it.`;
+  const locked=!!s.me.cells;
+  const cells=locked ? s.me.cells : P.localCells;
+  if(!P.placeEls || P.placeN!==n){ P.placeEls=buildBoard($('pp-board'), n, onPlaceTap); P.placeN=n; }
+  const set=new Set(cells||[]);
+  P.placeEls.forEach((c,i)=>{ c.className='cell'+(set.has(i)?' boat':'')+(!locked?' tap':''); });
+  $('pp-controls').hidden=locked; $('pp-lock').hidden=locked;
+  $('pp-lock').disabled=!cells || P.lockPending;
+  $('pp-locked').hidden=!locked;
+  if(locked) $('pp-locked-text').textContent=`✅ Locked in at ${boatRange(cells,n)}`;
+}
+function onPlaceTap(i){
+  const s=P.state; if(!s || s.phase!=='lobby' || s.me.cells || !s.me.canPlace) return;
+  const {n,len}=s.settings;
+  if(P.localCells && P.localCells.includes(i)) P.orient = P.orient==='H'?'V':'H';
+  else P.anchor=i;
+  P.localCells=boatCells(P.anchor,P.orient,n,len);
+  SFX.tick(); vibrate(10); renderPlace();
+}
+$('pp-rotate').addEventListener('click',()=>{
+  const s=P.state; if(!s || s.me.cells) return;
+  P.orient = P.orient==='H'?'V':'H';
+  if(P.anchor==null) P.anchor=Math.floor(s.settings.n*s.settings.n/2);
+  P.localCells=boatCells(P.anchor,P.orient,s.settings.n,s.settings.len);
+  SFX.tick(); renderPlace();
+});
+$('pp-random').addEventListener('click',()=>{
+  const s=P.state; if(!s || s.me.cells) return;
+  const cells=randomBoat(s.settings.n,s.settings.len), sorted=[...cells].sort((a,b)=>a-b);
+  P.localCells=cells; P.anchor=sorted[0]; P.orient=(sorted[1]-sorted[0]===1)?'H':'V';
+  SFX.tick(); renderPlace();
+});
+$('pp-lock').addEventListener('click',()=>{
+  if(!P.localCells || !P.conn || !P.conn.open){ toast('Not connected yet. Hang on a second.'); return; }
+  P.lockPending=true; $('pp-lock').disabled=true;
+  safeSend(P.conn,{ t:'place', cells:P.localCells });
+  vibrate(30);
+  setTimeout(()=>{ if(P.lockPending){ P.lockPending=false; renderPlace(); } }, 4000);
+});
+$('pp-move').addEventListener('click',()=>{ if(P.conn) safeSend(P.conn,{t:'unplace'}); });
+
+/* ---------- Battle ---------- */
+function renderPBattle(fresh){
+  const s=P.state, {n,len}=s.settings, me=s.me;
+  $('pb-room').textContent=`Room ${s.room}`; $('pb-name').textContent=me.name;
+  if(!P.battleEls || P.battleN!==n){ P.battleEls=buildBoard($('pb-board'), n, null); P.battleN=n; }
+  const bombs=new Set(s.bombs), mine=new Set(me.inGame && me.cells ? me.cells : []);
+  const newest=s.lastBomb ? s.lastBomb.idx : -1;
+  P.battleEls.forEach((c,i)=>{
+    let cls='cell', txt='';
+    if(mine.has(i)){ cls+=' boat'; if(bombs.has(i)){ cls+=' hit'; txt='🔥'; } }
+    else if(bombs.has(i)){ if((s.hitsAt[i]||0)>0){ cls+=' hitcell'; txt='💥'; } else cls+=' miss'; }
+    if(i===newest) cls+=' newest';
+    c.className=cls; c.textContent=txt;
+  });
+  $('pb-afloat').textContent=`${s.afloat}/${s.total}`;
+  $('pb-bombs').textContent=s.bombs.length;
+  const lb=s.lastBomb;
+  $('pb-last').textContent = !lb ? 'Waiting for the first bomb…'
+    : lb.sunk.length ? `Bomb #${lb.num} on ${lb.label} sank ${listNames(lb.sunk,4)}`
+    : lb.hits ? `Bomb #${lb.num} on ${lb.label} hit ${plural(lb.hits,'boat')}`
+    : `Bomb #${lb.num} on ${lb.label}: splash`;
+
+  const st=$('pb-status'); st.innerHTML='';
+  const left=len-(me.hits?me.hits.length:0);
+  let cls, main, sub;
+  if(!me.inGame){
+    cls='out'; main='👀 Watching';
+    sub = s.suddenDeath ? `Sudden death: ${s.suddenDeath.join(' vs ')}. You'll be back in the next game.` : 'You joined mid-game. You\'ll play in the next one.';
+  }
+  else if(s.phase==='over' && s.youWon){ cls='win'; main=s.winners.length>1?'🤝 Tied for the win!':'🏆 Last boat afloat!'; sub=''; }
+  else if(me.alive){ cls=left<len?'danger':'safe'; main=left<len?`🔥 Damaged: ${left} of ${len} left`:'⛵ Afloat, no damage'; sub=`Your boat is at ${boatRange(me.cells,n)}`; }
+  else { cls='out'; main=`☠️ Sunk by bomb #${me.out}`; sub='Keep watching, the next game is coming.'; }
+  st.className='status '+cls;
+  st.appendChild(document.createTextNode(main));
+  if(sub) st.appendChild(el('div','s2',sub));
+
+  if(fresh && lb){
+    const mineHit=mine.has(lb.idx);
+    if(mineHit && !me.alive){ pflash('danger','☠️ SUNK!',`Bomb #${lb.num} on ${lb.label} sank your boat`); SFX.sunk(); vibrate([300,100,300,100,500]); }
+    else if(mineHit){ pflash('danger','💥 HIT!',`${lb.label} hit your boat`); SFX.boom(); vibrate([200,80,200]); }
+    else if(me.inGame && me.alive){ pflash('safe','🌊 SAFE',`${lb.label} missed you`); SFX.splash(); vibrate(40); }
+    else { pflash('info', lb.label, lb.sunk.length?`Sunk: ${listNames(lb.sunk,3)}`:lb.hits?'Hit!':'Splash'); }
+  }
+}
+let pflashTimer=null;
+function pflash(kind,big,sub){
+  const f=$('pflash'); f.className=kind+' show';
+  f.querySelector('.big').textContent=big; f.querySelector('.sub').textContent=sub;
+  clearTimeout(pflashTimer); pflashTimer=setTimeout(()=>f.classList.remove('show'), 1700);
+}
+function renderPOver(){
+  const s=P.state, w=s.winners;
+  const key=s.room+':'+s.bombs.length;
+  const first=P.overShown!==key; P.overShown=key;
+  if(s.youWon && w.length===1){ $('po-title').textContent='🏆 YOU WIN!'; $('po-sub').textContent=`Your boat was the last one afloat after ${plural(s.bombs.length,'bomb')}.`; if(first){ SFX.win(); confetti(); vibrate([100,50,100,50,300]); } }
+  else if(s.youWon){ $('po-title').textContent='🤝 You tied!'; $('po-sub').textContent=`Tied with ${w.filter(x=>x!==s.me.name).join(' & ')}. Watch for sudden death!`; if(first) SFX.win(); }
+  else{
+    $('po-title').textContent = w.length===1 ? `🏆 ${w[0]} wins!` : `🤝 ${w.join(' & ')} tie!`;
+    $('po-sub').textContent = s.me.inGame ? `Your boat was sunk by bomb #${s.me.out}.` : 'You watched this round.';
+  }
+}
+
+/* =====================================================================
+   Home / navigation
+   ===================================================================== */
+function goHome(){
+  cancelAction=null;
+  const saved=loadSavedHost();
+  const r=$('btn-resume');
+  if(saved){ r.hidden=false; r.textContent=`▶ Resume room ${saved.code} (${plural(Object.keys(saved.players||{}).length,'player')})`; }
+  else r.hidden=true;
+  showScreen('s-home');
+}
+$('btn-host').addEventListener('click',()=>{
+  const saved=loadSavedHost();
+  if(saved && !confirm(`Start a brand-new room? Room ${saved.code} will be forgotten.`)) return;
+  store.del(K.host); startHosting(null);
+});
+$('btn-resume').addEventListener('click',()=>{ const s=loadSavedHost(); if(s) startHosting(s); else goHome(); });
+$('btn-join').addEventListener('click',()=>{ openJoin(store.get(K.lastRoom)||''); });
+$('btn-join-back').addEventListener('click',goHome);
+$('btn-msg-home').addEventListener('click',goHome);
+$('join-code').addEventListener('input',e=>{ e.target.value=cleanCode(e.target.value); });
+function openJoin(code){
+  $('join-code').value=cleanCode(code);
+  $('join-name').value=store.get(K.name)||'';
+  showScreen('s-join');
+  setTimeout(()=>{ ($('join-code').value.length===4 ? $('join-name') : $('join-code')).focus(); }, 50);
+}
+function submitJoin(){
+  const code=cleanCode($('join-code').value), name=cleanName($('join-name').value);
+  if(code.length!==4){ toast('Enter the 4-character room code from the big screen.'); return; }
+  if(!name){ toast('Enter your name so everyone knows who got sunk!'); return; }
+  playerJoin(code,name);
+}
+$('btn-join-go').addEventListener('click',submitJoin);
+$('join-name').addEventListener('keydown',e=>{ if(e.key==='Enter') submitJoin(); });
+$('join-code').addEventListener('keydown',e=>{ if(e.key==='Enter') $('join-name').focus(); });
+
+(function init(){
+  const room=cleanCode(new URLSearchParams(location.search).get('room'));
+  if(room.length===4) openJoin(room); else goHome();
+})();
+</script>
+</body>
+</html>
